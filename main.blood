@@ -1,0 +1,146 @@
+namespace blood_hybrid
+
+// Synthetic user-space broker, no IO, desktop, microphone or network capabilities.
+// Status: 0 reject, 1 read, 2 guide, 3 permit simulated mutation.
+@derive(Copy)
+struct Target {
+    project: u64,
+    task: u64,
+    window: u64,
+    generation: u64,
+    expires: u64,
+}
+@derive(Copy)
+struct Request {
+    project: u64,
+    task: u64,
+    window: u64,
+    generation: u64,
+    step: u64,
+    mode: u64,
+    action: u64,
+    egress: bool,
+}
+@derive(Copy)
+struct Approval {
+    project: u64,
+    task: u64,
+    window: u64,
+    generation: u64,
+    step: u64,
+    action: u64,
+    expires: u64,
+}
+@derive(Copy)
+struct Journal {
+    project: u64,
+    task: u64,
+    next_step: u64,
+    // 0 ready, 1 pending/uncertain, 2 halted, 3 canceled/uncertain
+    state: u64,
+    pending_window: u64,
+    pending_generation: u64,
+    pending_action: u64,
+}
+@derive(Copy)
+struct Receipt {
+    project: u64,
+    task: u64,
+    step: u64,
+    window: u64,
+    generation: u64,
+    action: u64,
+    // 1 verified success, 2 verified failure; anything else uncertain.
+    outcome: u64,
+}
+@derive(Copy)
+struct Memory {
+    project: u64,
+    provenance: u64,
+    note: u64,
+    // 1 verified, 2 external/untrusted. Neither grants authority.
+    kind: u64,
+}
+
+fn visible(record: Memory, project: u64, provenance: u64) -> bool {
+    project != 0 && record.project == project && provenance != 0 &&
+    record.provenance == provenance && record.note != 0 &&
+    (record.kind == 1 || record.kind == 2)
+}
+
+fn ready(project: u64, task: u64) -> Journal {
+    Journal { project: project, task: task, next_step: 1, state: 0,
+        pending_window: 0, pending_generation: 0, pending_action: 0 }
+}
+
+fn admit(j: Journal, target: Target, request: Request, approval: Approval,
+         now: u64, interrupted: bool) -> u64 {
+    if interrupted || j.state != 0 || j.next_step == 0 || j.next_step > 16 { return 0 }
+    if j.project == 0 || j.task == 0 || target.window == 0 || target.generation == 0 { return 0 }
+    if request.egress || now >= target.expires { return 0 }
+    if request.project != j.project || request.task != j.task ||
+       target.project != j.project || target.task != j.task { return 0 }
+    if request.window != target.window || request.generation != target.generation ||
+       request.step != j.next_step { return 0 }
+    if request.mode == 1 && request.action == 1 { return 1 }
+    if request.mode == 2 && request.action == 2 { return 2 }
+    if request.mode != 3 || (request.action != 3 && request.action != 4) { return 0 }
+    if approval.project != j.project || approval.task != j.task ||
+       approval.window != request.window || approval.generation != request.generation ||
+       approval.step != request.step || approval.action != request.action ||
+       now >= approval.expires { return 0 }
+    3
+}
+
+// Intent is recorded before an actuator could run. Prototype has no actuator.
+fn begin(j: Journal, target: Target, request: Request, approval: Approval,
+         now: u64, interrupted: bool) -> Journal {
+    if admit(j, target, request, approval, now, interrupted) == 0 { return j }
+    Journal { project: j.project, task: j.task, next_step: j.next_step, state: 1,
+        pending_window: request.window, pending_generation: request.generation,
+        pending_action: request.action }
+}
+
+// Only exact bound receipts can resolve uncertainty. Unknown/malformed stays pending.
+fn settle(j: Journal, receipt: Receipt) -> Journal {
+    if (j.state != 1 && j.state != 3) || j.next_step == 0 || j.next_step > 16 { return j }
+    if receipt.project != j.project || receipt.task != j.task ||
+       receipt.step != j.next_step || receipt.window != j.pending_window ||
+       receipt.generation != j.pending_generation || receipt.action != j.pending_action { return j }
+    if receipt.outcome != 1 && receipt.outcome != 2 { return j }
+    let next_state: u64 = if receipt.outcome == 1 && j.state == 1 { 0 } else { 2 }
+    Journal { project: j.project, task: j.task, next_step: j.next_step + 1,
+        state: next_state, pending_window: 0, pending_generation: 0, pending_action: 0 }
+}
+
+fn cancel(j: Journal) -> Journal {
+    // Pending intent cannot be resolved just by cancellation or restart.
+    if j.state == 1 || j.state == 3 {
+        return Journal { project: j.project, task: j.task, next_step: j.next_step,
+            state: 3, pending_window: j.pending_window, pending_generation: j.pending_generation,
+            pending_action: j.pending_action }
+    }
+    Journal { project: j.project, task: j.task, next_step: j.next_step,
+        state: 2, pending_window: 0, pending_generation: 0, pending_action: 0 }
+}
+// End-to-end synthetic request through ordinary program entry, no real side effects.
+pub fn main() -> u8 {
+    let record = Memory { project: 41, provenance: 9, note: 70, kind: 1 }
+    if !visible(record, 41, 9) || visible(record, 42, 9) { return 1 }
+    let j = ready(41, 3)
+    let target = Target { project: 41, task: 3, window: 7, generation: 5, expires: 100 }
+    let request = Request { project: 41, task: 3, window: 7, generation: 5,
+        step: 1, mode: 3, action: 3, egress: false }
+    let approval = Approval { project: 41, task: 3, window: 7, generation: 5,
+        step: 1, action: 3, expires: 90 }
+    if admit(j, target, request, approval, 20, true) != 0 { return 2 }
+    if admit(j, target, request, approval, 20, false) != 3 { return 3 }
+    let pending = begin(j, target, request, approval, 20, false)
+    let stopped = cancel(pending)
+    let result = Receipt { project: 41, task: 3, step: 1, window: 7,
+        generation: 5, action: 3, outcome: 1 }
+    let done = settle(stopped, result)
+    if done.state != 2 || done.next_step != 2 { return 4 }
+    0
+}
+

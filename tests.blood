@@ -1,0 +1,108 @@
+namespace blood_hybrid
+
+fn target() -> Target { Target { project: 41, task: 3, window: 7, generation: 5, expires: 100 } }
+fn req(mode: u64, action: u64) -> Request {
+    Request { project: 41, task: 3, window: 7, generation: 5, step: 1,
+        mode: mode, action: action, egress: false }
+}
+fn permit() -> Approval {
+    Approval { project: 41, task: 3, window: 7, generation: 5, step: 1, action: 3, expires: 90 }
+}
+fn receipt(outcome: u64) -> Receipt {
+    Receipt { project: 41, task: 3, step: 1, window: 7, generation: 5, action: 3, outcome: outcome }
+}
+
+test "memory note is project and provenance scoped" {
+    assert visible(Memory { project: 41, provenance: 9, note: 70, kind: 1 }, 41, 9)
+    assert !visible(Memory { project: 41, provenance: 9, note: 70, kind: 1 }, 42, 9)
+    assert !visible(Memory { project: 41, provenance: 9, note: 70, kind: 1 }, 41, 8)
+    assert !visible(Memory { project: 41, provenance: 0, note: 70, kind: 1 }, 41, 0)
+    assert !visible(Memory { project: 41, provenance: 9, note: 70, kind: 99 }, 41, 9)
+    assert visible(Memory { project: 41, provenance: 9, note: 70, kind: 2 }, 41, 9)
+}
+test "read guide and act separate" {
+    assert admit(ready(41, 3), target(), req(1,1), permit(), 20, false) == 1
+    assert admit(ready(41, 3), target(), req(2,2), permit(), 20, false) == 2
+    assert admit(ready(41, 3), target(), req(1,3), permit(), 20, false) == 0
+    assert admit(ready(41, 3), target(), req(2,3), permit(), 20, false) == 0
+    assert admit(ready(41, 3), target(), req(3,3), permit(), 20, false) == 3
+    assert admit(ready(41, 3), target(), req(3,4), permit(), 20, false) == 0
+}
+test "lease and approval exact expiry" {
+    assert admit(ready(41, 3), target(), req(3,3), permit(), 89, false) == 3
+    assert admit(ready(41, 3), target(), req(3,3), permit(), 90, false) == 0
+    assert admit(ready(41, 3), target(), req(1,1), permit(), 99, false) == 1
+    assert admit(ready(41, 3), target(), req(1,1), permit(), 100, false) == 0
+}
+test "interrupt and egress deny" {
+    assert admit(ready(41, 3), target(), req(3,3), permit(), 20, true) == 0
+    assert admit(ready(41, 3), target(), Request { project: 41, task: 3, window: 7,
+        generation: 5, step: 1, mode: 3, action: 3, egress: true }, permit(), 20, false) == 0
+}
+test "stale frame and wrong scope deny" {
+    assert admit(ready(41, 3), target(), Request { project: 41, task: 3, window: 7,
+        generation: 4, step: 1, mode: 3, action: 3, egress: false }, permit(), 20, false) == 0
+    assert admit(ready(42, 3), target(), req(3,3), permit(), 20, false) == 0
+    assert admit(ready(41, 4), target(), req(3,3), permit(), 20, false) == 0
+    assert admit(ready(41, 3), target(), Request { project: 41, task: 3, window: 8,
+        generation: 5, step: 1, mode: 3, action: 3, egress: false }, permit(), 20, false) == 0
+}
+test "intent precedes action and restart forbids retry" {
+    let j = begin(ready(41,3), target(), req(3,3), permit(), 20, false)
+    assert j.state == 1
+    assert j.next_step == 1
+    assert j.pending_action == 3
+    let restored = Journal { project: j.project, task: j.task, next_step: j.next_step,
+        state: j.state, pending_window: j.pending_window, pending_generation: j.pending_generation,
+        pending_action: j.pending_action }
+    assert admit(restored, target(), req(3,3), permit(), 20, false) == 0
+    let stopped = cancel(j)
+    assert stopped.state == 3
+    assert admit(stopped, target(), req(3,3), permit(), 20, false) == 0
+    let late = settle(stopped, receipt(1))
+    assert late.state == 2
+    assert late.next_step == 2
+}
+test "malformed result leaves uncertainty; valid settles once" {
+    let j = begin(ready(41,3), target(), req(3,3), permit(), 20, false)
+    let invalid = settle(j, receipt(99))
+    assert invalid.state == 1
+    assert invalid.next_step == 1
+    let wrong = settle(j, Receipt { project: 41, task: 3, step: 1, window: 8,
+        generation: 5, action: 3, outcome: 1 })
+    assert wrong.state == 1
+    let done = settle(j, receipt(1))
+    assert done.state == 0
+    assert done.next_step == 2
+    let replayed = settle(done, receipt(1))
+    assert replayed.next_step == 2
+    assert admit(done, target(), req(3,3), permit(), 20, false) == 0
+}
+test "denial no journal mutation; failure halts" {
+    let denied = begin(ready(41,3), target(), req(2,3), permit(), 20, false)
+    assert denied.state == 0
+    assert denied.next_step == 1
+    let j = begin(ready(41,3), target(), req(3,3), permit(), 20, false)
+    let halted = settle(j, receipt(2))
+    assert halted.state == 2
+    assert halted.next_step == 2
+    assert admit(halted, target(), req(3,3), permit(), 20, false) == 0
+}
+test "bounded journal and cancellation" {
+    let full = Journal { project: 41, task: 3, next_step: 17, state: 0,
+        pending_window: 0, pending_generation: 0, pending_action: 0 }
+    assert admit(full, target(), req(3,3), permit(), 20, false) == 0
+    let stopped = cancel(ready(41,3))
+    assert stopped.state == 2
+    assert admit(stopped, target(), req(3,3), permit(), 20, false) == 0
+}
+
+
+test "entry point integration" { assert main() == 0 }
+test "mismatched approval and malformed receipt deny" {
+    let bad = Approval { project: 41, task: 3, window: 7, generation: 4, step: 1, action: 3, expires: 90 }
+    assert admit(ready(41,3), target(), req(3,3), bad, 20, false) == 0
+    let j = begin(ready(41,3), target(), req(3,3), permit(), 20, false)
+    let wrong = Receipt { project: 41, task: 3, step: 2, window: 7, generation: 5, action: 3, outcome: 1 }
+    assert settle(j, wrong).state == 1
+}
