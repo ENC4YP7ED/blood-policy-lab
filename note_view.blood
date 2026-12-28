@@ -1,0 +1,19 @@
+namespace blood_hybrid
+
+// A read-only view over the existing synthetic Memory record. An absent row
+// has no fields; a caller must handle the externally supplied label explicitly.
+@derive(Copy, Eq)
+enum NoteView {
+    Hidden
+    Verified { note: u64, provenance: u64 }
+    External { note: u64, provenance: u64 }
+}
+
+fn note_view(record: Memory, project: u64, provenance: u64) -> NoteView {
+    if !visible(record, project, provenance) { return NoteView.Hidden }
+    match record.kind {
+        1 => NoteView.Verified { note: record.note, provenance: record.provenance }
+        2 => NoteView.External { note: record.note, provenance: record.provenance }
+        _ => NoteView.Hidden
+    }
+}

@@ -126,7 +126,8 @@ fn cancel(j: Journal) -> Journal {
 // End-to-end synthetic request through ordinary program entry, no real side effects.
 pub fn main() -> u8 {
     let record = Memory { project: 41, provenance: 9, note: 70, kind: 1 }
-    if !visible(record, 41, 9) || visible(record, 42, 9) { return 1 }
+    let expected = NoteView.Verified { note: 70, provenance: 9 }
+    if !(note_view(record, 41, 9) == expected) || !(note_view(record, 42, 9) == NoteView.Hidden) { return 1 }
     let j = ready(41, 3)
     let target = Target { project: 41, task: 3, window: 7, generation: 5, expires: 100 }
     let request = Request { project: 41, task: 3, window: 7, generation: 5,

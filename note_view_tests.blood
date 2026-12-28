@@ -1,0 +1,44 @@
+namespace blood_hybrid
+
+test "note display keeps distinct provenance labels and full width identifiers" {
+    let high: u64 = 18446744073709551615
+    let near: u64 = 18446744073709551614
+    let verified = Memory { project: high, provenance: near, note: high, kind: 1 }
+    let external = Memory { project: high, provenance: near, note: high, kind: 2 }
+    assert note_view(verified, high, near) == NoteView.Verified { note: high, provenance: near }
+    assert note_view(external, high, near) == NoteView.External { note: high, provenance: near }
+    assert note_view(external, near, high) == NoteView.Hidden
+    assert note_view(Memory { project: high, provenance: near, note: high, kind: high }, high, near) == NoteView.Hidden
+}
+
+test "all combinations of small fixture scopes ids and raw labels" {
+    let cases: u64 = 0
+    let shown: u64 = 0
+    for p in 0u64..3u64 {
+        for provenance in 0u64..3u64 {
+            for id in 0u64..3u64 {
+                for kind in 0u64..4u64 {
+                    for selected in 0u64..3u64 {
+                        for source in 0u64..3u64 {
+                            let row = Memory { project: p, provenance: provenance, note: id, kind: kind }
+                            let actual = note_view(row, selected, source)
+                            let scoped = p != 0 && p == selected && provenance != 0 && provenance == source && id != 0
+                            if scoped && kind == 1 {
+                                assert actual == NoteView.Verified { note: id, provenance: source }
+                                shown = shown + 1
+                            } else if scoped && kind == 2 {
+                                assert actual == NoteView.External { note: id, provenance: source }
+                                shown = shown + 1
+                            } else {
+                                assert actual == NoteView.Hidden
+                            }
+                            cases = cases + 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert cases == 972
+    assert shown == 16
+}
