@@ -13,13 +13,13 @@ The original verified source used the external Blood v0.0.23 Linux x86-64 compil
 sha256sum -c SOURCE.sha256
 
 # Check, VM test and lint with the exact compiler
-BLOOD=/absolute/path/to/blood ./replay.sh
+BLOOD=/absolute/path/to/blood bash replay.sh
 
 # Optional: also rerun native tests and deterministic entry point
-BLOOD=/absolute/path/to/blood CLANG_BIN=/absolute/path/to/llvm/bin ./replay.sh
+BLOOD=/absolute/path/to/blood CLANG_BIN=/absolute/path/to/llvm/bin bash replay.sh
 ```
 
-The implementation and tests are byte-identical to the historically verified source. Initial development verified 11/11 VM groups and 11/11 native groups on the same corpus, zero lint findings, and successful ordinary program entry. A temporary mutation removing the interruption gate was rejected by the existing tests. The public source-only packaging verified exact source hashes but did not rerun compiler/platform tests. See [VERIFICATION.md](VERIFICATION.md) for precise limitations.
+Version 0.2.0-rc.1 is an additive source-only candidate for the existing lab. It exposes a typed note projection, keeping verified and external fixture labels distinct; see [NOTE_DISPLAY.md](NOTE_DISPLAY.md). The original visibility predicate, journal logic, policy transitions, and original 11 test groups remain unchanged. Two new groups exercise 972 input/caller combinations and four full-width boundary checks. Both the VM and native engine were replayed on the candidate corpus using the pinned Blood compiler and Clang 19.1.7, with 13/13 groups passing on each; see [VERIFICATION.md](VERIFICATION.md) for exact evidence and limitations.
 
 ## Architectural inspirations
 
