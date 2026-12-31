@@ -21,7 +21,7 @@ BLOOD=/absolute/path/to/blood bash replay.sh
 BLOOD=/absolute/path/to/blood CLANG_BIN=/absolute/path/to/llvm/bin bash replay.sh
 ```
 
-Version 0.2.0-rc.1 is an additive source-only candidate for the existing lab. It exposes a typed note projection, keeping verified and external fixture labels distinct; see [NOTE_DISPLAY.md](NOTE_DISPLAY.md). The original visibility predicate, journal logic, policy transitions, and original 11 test groups remain unchanged. Two new groups exercise 972 input/caller combinations and four full-width boundary checks. Both the VM and native engine were replayed on the candidate corpus using the pinned Blood compiler and Clang 19.1.7, with 13/13 groups passing on each; see [VERIFICATION.md](VERIFICATION.md) for exact evidence and limitations.
+Version 0.2.0-rc.1 is an additive source-only candidate for the existing lab. It exposes a typed note projection, keeping verified and external fixture labels distinct; see [NOTE_DISPLAY.md](NOTE_DISPLAY.md). The original visibility predicate, journal logic, policy transitions, and original 11 test groups remain unchanged. Two new groups exercise 972 input/caller combinations and four full-width boundary checks. On 31 December 2026, Blood 0.0.28 and Clang 21.1.8 passed all 13 test groups on both engines and the deterministic replay. [VERIFICATION.md](VERIFICATION.md) records the original Blood 0.0.23 run.
 
 ## Architectural inspirations
 
