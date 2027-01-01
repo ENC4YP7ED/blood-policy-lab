@@ -1,1 +1,1 @@
-Package { name: "blood_hybrid", entry: "blood_hybrid.main", caps: [], toolchain: "0.0.28" }
+Package { name: "blood_hybrid", entry: "blood_hybrid.main", caps: [], toolchain: "0.0.30" }

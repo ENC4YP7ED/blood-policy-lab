@@ -1,14 +1,14 @@
 # Blood Policy Lab
 
-This checkout targets [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28). The archived verification reports describe earlier builds.
+This checkout targets [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30). The archived verification reports describe earlier builds.
 
-A small, independently authored synthetic state-machine experiment in Blood 0.0.28. It explores project-scoped memory metadata, separation of read/guide/act requests, explicit approval and lease expiry, interruption, a bounded intent journal, and exact receipt matching.
+A small, independently authored synthetic state-machine experiment in Blood 0.0.30. It explores project-scoped memory metadata, separation of read/guide/act requests, explicit approval and lease expiry, interruption, a bounded intent journal, and exact receipt matching.
 
 **This is a laboratory fixture, not a production assistant or security boundary.** It does not read actual memory records, run models, authorize real users, access a desktop, microphone, filesystem, network, or execute actions. All identifiers and data are authored synthetic numeric examples. The package declares no capabilities. The model uses scalar equality; it is not cryptographic or OS-backed authentication. There is no trusted time, durable storage, or replay protection across physical restart. The main entry point runs a deterministic state transition only. No actual action execution or production integration is included.
 
 ## Reproduce
 
-This checkout requires the external Blood v0.0.28 Linux x86-64 compiler, SHA-256 `988ce52183d0709b86602a9cc49d8a83282b25a636c196c384806868568cba10`; native verification uses Clang 21.1.8. The compiler is not distributed here. Obtain and verify the corresponding official [Blood release](https://github.com/anomalyco/blood/releases/tag/v0.0.28). A writable sibling directory is required for the fresh disposable cache used by the replay script.
+This checkout requires the external Blood v0.0.30 Linux x86-64 compiler, SHA-256 `40aa10632fa7fbcbbbd40fef9c830db6f9e4e7b67546ec5d76a7f82db5a077d4`; native verification uses Clang 21.1.8. The compiler is not distributed here. Obtain and verify the corresponding official [Blood release](https://github.com/anomalyco/blood/releases/tag/v0.0.30). A writable sibling directory is required for the fresh disposable cache used by the replay script.
 
 ```sh
 # Verification of the source-only release
@@ -21,7 +21,7 @@ BLOOD=/absolute/path/to/blood bash replay.sh
 BLOOD=/absolute/path/to/blood CLANG_BIN=/absolute/path/to/llvm/bin bash replay.sh
 ```
 
-Version 0.2.0-rc.1 is an additive source-only candidate for the existing lab. It exposes a typed note projection, keeping verified and external fixture labels distinct; see [NOTE_DISPLAY.md](NOTE_DISPLAY.md). The original visibility predicate, journal logic, policy transitions, and original 11 test groups remain unchanged. Two new groups exercise 972 input/caller combinations and four full-width boundary checks. On 31 December 2026, Blood 0.0.28 and Clang 21.1.8 passed all 13 test groups on both engines and the deterministic replay. [VERIFICATION.md](VERIFICATION.md) records the original Blood 0.0.23 run.
+Version 0.2.0-rc.1 is an additive source-only candidate for the existing lab. It exposes a typed note projection, keeping verified and external fixture labels distinct; see [NOTE_DISPLAY.md](NOTE_DISPLAY.md). The original visibility predicate, journal logic, policy transitions, and original 11 test groups remain unchanged. Two new groups exercise 972 input/caller combinations and four full-width boundary checks. On 1 January 2027, Blood 0.0.30 and Clang 21.1.8 passed all 13 test groups on both engines and the deterministic replay. [VERIFICATION.md](VERIFICATION.md) records the original Blood 0.0.23 run.
 
 ## Architectural inspirations
 
